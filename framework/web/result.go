@@ -517,7 +517,7 @@ func (r *Responder) ForbiddenWithContext(ctx context.Context, err error) *Server
 func (r *Responder) BadRequestWithContext(ctx context.Context, err error) *ServerErrorResponse {
 	r.getLogger().WithContext(ctx).Info(err)
 
-	return r.ServerErrorWithCodeAndTemplate(err, r.templateForbidden, http.StatusBadRequest)
+	return r.ServerErrorWithCodeAndTemplate(err, r.templateBadRequest, http.StatusBadRequest)
 }
 
 // SetNoCache helper

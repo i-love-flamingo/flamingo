@@ -106,3 +106,23 @@ func TestEmptyResults(t *testing.T) {
 	assert.NoError(t, new(ServerErrorResponse).Apply(context.Background(), recorder))
 	assert.Equal(t, http.StatusInternalServerError, recorder.Code)
 }
+
+func TestErrorTemplates(t *testing.T) {
+	t.Parallel()
+
+	responder := &Responder{
+		logger:                flamingo.NullLogger{},
+		templateBadRequest:    "400",
+		templateForbidden:     "403",
+		templateNotFound:      "404",
+		templateUnavailable:   "503",
+		templateErrorWithCode: "withCode",
+	}
+	cause := errors.New("cause")
+
+	assert.Equal(t, "400", responder.BadRequestWithContext(context.Background(), cause).Template)
+	assert.Equal(t, "403", responder.Forbidden(cause).Template)
+	assert.Equal(t, "404", responder.NotFound(cause).Template)
+	assert.Equal(t, "503", responder.Unavailable(cause).Template)
+	assert.Equal(t, "withCode", responder.ServerError(cause).Template)
+}

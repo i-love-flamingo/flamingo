@@ -79,6 +79,8 @@ type (
 		RenderResponse
 		Error     error
 		ErrString string
+		debug     bool
+		logger    flamingo.Logger
 	}
 
 	// CacheDirectiveBuilder constructs a CacheDirective with the most commonly used options
@@ -421,7 +423,20 @@ func (r *ServerErrorResponse) Apply(c context.Context, w http.ResponseWriter) er
 	}
 
 	if err != nil {
-		http.Error(w, r.ErrString, int(r.RenderResponse.DataResponse.Response.Status))
+		status := int(r.Response.Status)
+
+		// the client may not learn what went wrong, so it must be in the log
+		if r.logger != nil {
+			r.logger.WithContext(c).Warn(fmt.Sprintf("cannot write the error page: %v, for the error: %+v", err, r.Error))
+		}
+
+		// when writing the error page fails, only debug mode puts the error in the body
+		body := http.StatusText(status)
+		if r.debug {
+			body = r.ErrString
+		}
+
+		http.Error(w, body, status)
 	}
 
 	return nil
@@ -444,6 +459,8 @@ func (r *Responder) ServerErrorWithCodeAndTemplate(err error, tpl string, status
 	return &ServerErrorResponse{
 		Error:     err,
 		ErrString: errstr,
+		debug:     r.debug,
+		logger:    r.logger,
 		RenderResponse: RenderResponse{
 			Template: tpl,
 			engine:   r.engine,

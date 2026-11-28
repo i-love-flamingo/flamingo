@@ -218,14 +218,20 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, httpRequest *http.Request) {
 		finishErr = finalErr
 		defer func() {
 			if err := panicToError(recover()); err != nil {
+				// %+v adds the stack of the panic
 				if errors.Is(err, context.Canceled) {
-					h.logger.WithContext(ctx).Debug(err)
+					h.logger.WithContext(ctx).Debug(fmt.Sprintf("%+v", err))
 				} else {
-					h.logger.WithContext(ctx).Error(err)
+					h.logger.WithContext(ctx).Error(fmt.Sprintf("%+v", err))
 				}
 				finishErr = err
 				rw.WriteHeader(http.StatusInternalServerError)
-				_, _ = fmt.Fprintf(rw, "%+v", err)
+
+				if h.responder.debug {
+					_, _ = fmt.Fprintf(rw, "%+v", err)
+				} else {
+					_, _ = io.WriteString(rw, http.StatusText(http.StatusInternalServerError))
+				}
 			}
 		}()
 

@@ -103,8 +103,19 @@ func panicToError(p interface{}) error {
 	return err
 }
 
+// removeBasePath removes the base path of the router from the request path. The base path ends at a
+// path segment, so "/en" is removed from "/en/cart" but not from "/english".
+func removeBasePath(path, basePath string) string {
+	rest, found := strings.CutPrefix(path, basePath)
+	if found && (rest == "" || rest[0] == '/') {
+		return rest
+	}
+
+	return path
+}
+
 func (h *handler) ServeHTTP(rw http.ResponseWriter, httpRequest *http.Request) {
-	httpRequest.URL.Path = strings.TrimPrefix(httpRequest.URL.Path, h.prefix)
+	httpRequest.URL.Path = removeBasePath(httpRequest.URL.Path, h.prefix)
 
 	ctx, span := trace.StartSpan(httpRequest.Context(), "router/ServeHTTP")
 	defer span.End()

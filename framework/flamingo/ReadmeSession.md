@@ -15,6 +15,11 @@ want to make sure it is properly persisted.
 
 Persistence is done automatically if you use `Values`.
 
+If a stored session cannot be loaded, the request starts with an empty or incomplete one, and a
+request that changes nothing leaves the stored session alone. Changes are merged into the stored
+session if it can be loaded again by its ID. If not, they replace it in save mode `Always` and are
+lost in the other modes.
+
 #### Session Configuration
 
 Flamingo expects a `session.Store` dingo binding, this is currently handled via the `flamingo.session.backend` config parameter.

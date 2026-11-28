@@ -2,8 +2,10 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 
 	"flamingo.me/flamingo/v3/framework/flamingo"
@@ -58,7 +60,20 @@ func (s *SessionStore) LoadByRequest(ctx context.Context, req *http.Request) (*S
 
 	span.AddAttributes(trace.StringAttribute(string(flamingo.LogKeySession), hashID(gs.ID)))
 
-	return &Session{s: gs, sessionSaveMode: s.sessionSaveMode}, err
+	session := &Session{s: gs, sessionSaveMode: s.sessionSaveMode}
+
+	// A stored session that cannot be read must not be replaced by the empty one, so only changes are
+	// saved. A missing session file means there is nothing stored. Other errors can match fs.ErrNotExist
+	// too, such as a missing Redis socket, so the file error type is checked as well.
+	var fileErr *fs.PathError
+
+	missingFile := errors.As(err, &fileErr) && errors.Is(fileErr, fs.ErrNotExist)
+	if err != nil && gs.ID != "" && !missingFile {
+		session.loadFailed = true
+		session.sessionSaveMode = sessionSaveOnWrite
+	}
+
+	return session, err //nolint:wrapcheck // the router checks the type of the store's error
 }
 
 // LoadByID loads a Session from a provided session id
@@ -115,25 +130,33 @@ func (s *SessionStore) Save(ctx context.Context, session *Session) (http.Header,
 	gs := session.s
 
 	// copy dirty values to new instance and move Values to original session
-	if s.sessionSaveMode != sessionSaveAlways && !session.dirtyAll && session.s.ID != "" {
+	onlyChanges := s.sessionSaveMode != sessionSaveAlways || session.loadFailed
+	if onlyChanges && !session.dirtyAll && session.s.ID != "" {
 		// no dirty data means we do not need to persist anything at all
 		if len(session.dirty) == 0 {
 			return nil, nil
 		}
 
 		newGs, err := s.LoadByID(ctx, session.s.ID)
-		if err != nil {
+
+		switch {
+		case err == nil:
+			var ok bool
+			for k := range session.dirty {
+				newGs.s.Values[k], ok = gs.Values[k]
+				if !ok {
+					delete(newGs.s.Values, k)
+				}
+			}
+
+			gs.Values = newGs.s.Values
+			session.dirty = nil
+		case session.loadFailed && s.sessionSaveMode == sessionSaveAlways:
+			// Still unreadable. The changes are saved as they are, or a broken session, which
+			// cannot be loaded at all, could never be replaced.
+		default:
 			return nil, err
 		}
-		var ok bool
-		for k := range session.dirty {
-			newGs.s.Values[k], ok = gs.Values[k]
-			if !ok {
-				delete(newGs.s.Values, k)
-			}
-		}
-		gs.Values = newGs.s.Values
-		session.dirty = nil
 	}
 
 	_, span := trace.StartSpan(ctx, "flamingo/web/session/save")

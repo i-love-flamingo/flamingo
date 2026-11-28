@@ -17,6 +17,7 @@ import (
 	"go.opencensus.io/trace"
 
 	"flamingo.me/flamingo/v3/framework/flamingo"
+	"flamingo.me/flamingo/v3/framework/internal/basepath"
 	"flamingo.me/flamingo/v3/framework/opencensus"
 )
 
@@ -115,7 +116,10 @@ func removeBasePath(path, basePath string) string {
 }
 
 func (h *handler) ServeHTTP(rw http.ResponseWriter, httpRequest *http.Request) {
-	httpRequest.URL.Path = removeBasePath(httpRequest.URL.Path, h.prefix)
+	// the prefix router has removed the base path already, so it must not be removed a second time
+	if basepath.Removed(httpRequest.Context()) != h.prefix {
+		httpRequest.URL.Path = removeBasePath(httpRequest.URL.Path, h.prefix)
+	}
 
 	ctx, span := trace.StartSpan(httpRequest.Context(), "router/ServeHTTP")
 	defer span.End()

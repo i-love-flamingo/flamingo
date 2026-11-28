@@ -65,6 +65,7 @@ func (t *SecurityMiddlewareTestSuite) SetupTest() {
 		AuthenticatedHomepagePath     string `inject:"config:core.security.authenticatedHomepage.path"`
 		EventLogging                  bool   `inject:"config:core.security.eventLogging"`
 	}{
+		LoginPathHandler:          "my.login",
 		LoginPathRedirectPath:     "/home",
 		AuthenticatedHomepagePath: "/authenticated",
 	})
@@ -94,7 +95,7 @@ func (t *SecurityMiddlewareTestSuite) TestHandleIfLoggedIn_ForbiddenWithReferrer
 	t.Equal(map[string]string{
 		"redirecturl": "/referrer",
 	}, response.Data)
-	t.Equal("auth.login", response.To)
+	t.Equal("my.login", response.To)
 }
 
 func (t *SecurityMiddlewareTestSuite) TestHandleIfLoggedIn_ForbiddenWithPath() {
@@ -113,7 +114,7 @@ func (t *SecurityMiddlewareTestSuite) TestHandleIfLoggedIn_ForbiddenWithPath() {
 	t.Equal(map[string]string{
 		"redirecturl": "/home",
 	}, response.Data)
-	t.Equal("auth.login", response.To)
+	t.Equal("my.login", response.To)
 }
 
 func (t *SecurityMiddlewareTestSuite) TestHandleIfLoggedIn_Allowed() {
@@ -138,7 +139,7 @@ func (t *SecurityMiddlewareTestSuite) TestRedirectToLoginFallback() {
 	t.Equal(map[string]string{
 		"redirecturl": "/home",
 	}, response.Data)
-	t.Equal("auth.login", response.To)
+	t.Equal("my.login", response.To)
 }
 
 func (t *SecurityMiddlewareTestSuite) TestHandleIfLoggedOut_ForbiddenWithReferrer() {

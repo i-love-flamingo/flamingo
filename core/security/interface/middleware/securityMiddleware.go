@@ -130,7 +130,8 @@ func (m *SecurityMiddleware) HandleIfNotGrantedWithFallback(action web.Action, f
 func (m *SecurityMiddleware) RedirectToLoginFallback(ctx context.Context, req *web.Request) web.Result {
 	m.logIfNeeded(req, "request to only-authenticated page as unauthenticated user")
 	redirectURL := m.redirectURL(ctx, req, m.loginPathRedirectStrategy, m.loginPathRedirectPath, req.Request().URL.String())
-	return m.responder.RouteRedirect("auth.login", map[string]string{
+
+	return m.responder.RouteRedirect(m.loginPathHandler, map[string]string{
 		"redirecturl": redirectURL.String(),
 	})
 }

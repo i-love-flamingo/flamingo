@@ -135,7 +135,7 @@ func (r *Router) Handler() http.Handler {
 
 	return &handler{
 		routerRegistry: r.routerRegistry,
-		filter:         r.filterProvider(),
+		filter:         sortByPriority(r.filterProvider()),
 		eventRouter:    r.eventRouter,
 		logger:         r.logger.WithField(flamingo.LogKeyModule, "web").WithField(flamingo.LogKeyCategory, "handler"),
 		sessionStore:   r.sessionStore,

@@ -124,7 +124,7 @@ func (fr *FrontRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 	var matchedPrefixes []string
 	for prefix := range fr.router {
-		if strings.HasPrefix(host+path, prefix) {
+		if matchesPrefix(host+path, prefix) {
 			matchedPrefixes = append(matchedPrefixes, prefix)
 		}
 	}
@@ -151,7 +151,7 @@ func (fr *FrontRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 	matchedPrefixes = nil
 	for prefix := range fr.router {
-		if strings.HasPrefix(path, prefix) {
+		if matchesPrefix(path, prefix) {
 			matchedPrefixes = append(matchedPrefixes, prefix)
 		}
 	}
@@ -191,6 +191,14 @@ func (fr *FrontRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	} else {
 		w.WriteHeader(404)
 	}
+}
+
+// matchesPrefix reports whether the target lies under the prefix. A prefix ends at a path segment,
+// so "/en" matches "/en", "/en/cart" and "/en?q=1", but not "/english".
+func matchesPrefix(target, prefix string) bool {
+	rest, found := strings.CutPrefix(target, prefix)
+
+	return found && (rest == "" || strings.HasSuffix(prefix, "/") || rest[0] == '/' || rest[0] == '?')
 }
 
 func longest(strings []string) string {

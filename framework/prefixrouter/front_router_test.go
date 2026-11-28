@@ -1,6 +1,7 @@
 package prefixrouter
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -127,7 +128,7 @@ func TestFrontRouter(t *testing.T) {
 			// only path
 			recorder := httptest.NewRecorder()
 			request := httptest.NewRequest("GET", "/prefix1", nil)
-			request.RequestURI = "/prefix1%20HTTP%2F1.1%0D%0ASomeheader:%20value%0D%0A%0D%0A/test"
+			request.RequestURI = "/prefix1/%zz"
 			fr.ServeHTTP(recorder, request)
 
 			assert.Equal(t, recorder.Result().StatusCode, 404)
@@ -139,7 +140,7 @@ func TestFrontRouter(t *testing.T) {
 			recorder = httptest.NewRecorder()
 			request = httptest.NewRequest("GET", "/prefix1", nil)
 			request.Host = "test.com"
-			request.RequestURI = "/prefix1%20HTTP%2F1.1%0D%0ASomeheader:%20value%0D%0A%0D%0A/test"
+			request.RequestURI = "/prefix1/%zz"
 			fr.ServeHTTP(recorder, request)
 
 			assert.Equal(t, recorder.Result().StatusCode, 404)
@@ -159,4 +160,72 @@ func TestFrontRouter_AddDuplicate(t *testing.T) {
 			fr.Add("/prefix", routerHandler{area: "area1"})
 			fr.Add("/prefix", routerHandler{area: "area2"})
 		})
+}
+
+func TestFrontRouter_PrefixEndsAtPathSegment(t *testing.T) {
+	t.Parallel()
+
+	router := NewFrontRouter()
+
+	for _, prefix := range []string{"/en", "/en-gb", "example.com/de"} {
+		router.Add(prefix, routerHandler{handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(prefix + " " + r.URL.String())) //nolint:gosec // test handler
+		})})
+	}
+
+	router.SetFinalFallbackHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("fallback"))
+	}))
+
+	for target, want := range map[string]string{
+		"/en":                        "/en /",
+		"/en/":                       "/en /",
+		"/en/cart":                   "/en /cart",
+		"/en?q=1":                    "/en /?q=1",
+		"/en-gb/cart":                "/en-gb /cart",
+		"/english":                   "fallback",
+		"/en-us":                     "fallback",
+		"/en%2Fcart":                 "fallback",
+		"http://example.com/de/cart": "example.com/de /cart",
+		"http://example.com/deals":   "fallback",
+	} {
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, nil)
+
+		if host := request.URL.Host; host != "" {
+			request.RequestURI = request.URL.RequestURI()
+		}
+
+		router.ServeHTTP(recorder, request)
+
+		assert.Equal(t, want, recorder.Body.String(), target)
+	}
+}
+
+func TestFrontRouter_PrefixWithTrailingSlash(t *testing.T) {
+	t.Parallel()
+
+	router := NewFrontRouter()
+
+	for _, prefix := range []string{"/", "example.com/", "/en"} {
+		router.Add(prefix, routerHandler{handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(prefix + " " + r.URL.String())) //nolint:gosec // test handler
+		})})
+	}
+
+	for target, want := range map[string]string{
+		"http://other.org/cart":      "/ /cart",
+		"http://other.org/english":   "/ /english",
+		"http://other.org/en/cart":   "/en /cart",
+		"http://example.com/cart":    "example.com/ /cart",
+		"http://example.com/en/cart": "example.com/ /en/cart",
+	} {
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, nil)
+		request.RequestURI = request.URL.RequestURI()
+
+		router.ServeHTTP(recorder, request)
+
+		assert.Equal(t, want, recorder.Body.String(), target)
+	}
 }

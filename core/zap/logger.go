@@ -3,6 +3,7 @@ package zap
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"go.opencensus.io/stats"
 	"go.opencensus.io/stats/view"
@@ -189,6 +190,8 @@ func (l *Logger) WithField(key flamingo.LogKey, value interface{}) flamingo.Logg
 		area = value.(string)
 	}
 
+	isArea := key == flamingo.LogKeyArea
+
 	if alias, ok := l.fieldMap[string(key)]; ok {
 		// skip field
 		if alias == "-" {
@@ -198,9 +201,9 @@ func (l *Logger) WithField(key flamingo.LogKey, value interface{}) flamingo.Logg
 		key = flamingo.LogKey(alias)
 	}
 
-	fields := make([]zapcore.Field, len(l.fields)+1)
+	fields := make([]zapcore.Field, len(l.fields), len(l.fields)+1)
 	copy(fields, l.fields)
-	fields[len(fields)-1] = zap.Any(string(key), value)
+	fields = addField(fields, zap.Any(string(key), value), isArea)
 
 	return &Logger{
 		Logger:     l.With(),
@@ -223,6 +226,8 @@ func (l *Logger) WithFields(fields map[flamingo.LogKey]interface{}) flamingo.Log
 			area = value.(string)
 		}
 
+		isArea := key == flamingo.LogKeyArea
+
 		if alias, ok := l.fieldMap[string(key)]; ok {
 			// skip field
 			if alias == "-" {
@@ -232,7 +237,7 @@ func (l *Logger) WithFields(fields map[flamingo.LogKey]interface{}) flamingo.Log
 			key = flamingo.LogKey(alias)
 		}
 
-		newFields = append(newFields, zap.Any(string(key), value))
+		newFields = addField(newFields, zap.Any(string(key), value), isArea)
 	}
 
 	return &Logger{
@@ -246,6 +251,19 @@ func (l *Logger) WithFields(fields map[flamingo.LogKey]interface{}) flamingo.Log
 
 func (l *Logger) writeLog(logFunc func(zl *zap.Logger, msg string, fields ...zapcore.Field), msg string) {
 	logFunc(l.Logger, msg, l.fields...)
+}
+
+// addField appends the field. A logger has one area, so a new area replaces the old one.
+func addField(fields []zapcore.Field, field zapcore.Field, isArea bool) []zapcore.Field {
+	if isArea {
+		if i := slices.IndexFunc(fields, func(f zapcore.Field) bool { return f.Key == field.Key }); i >= 0 {
+			fields[i] = field
+
+			return fields
+		}
+	}
+
+	return append(fields, field)
 }
 
 // Flush is used by buffered loggers and triggers the actual writing. It is a good habit to call Flush before

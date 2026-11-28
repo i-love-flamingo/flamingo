@@ -71,7 +71,7 @@ func TestFailingTemplate(t *testing.T) {
 
 				require.NoError(t, response.Apply(ctx, recorder))
 				assert.Equal(t, status, recorder.Code)
-				assert.Equal(t, "cause\n", recorder.Body.String(), "status %d", status)
+				assert.Equal(t, http.StatusText(status)+"\n", recorder.Body.String(), "status %d", status)
 			}
 
 			recorder := httptest.NewRecorder()

@@ -338,60 +338,66 @@ func (r *Responder) Render(tpl string, data interface{}) *RenderResponse {
 
 // Apply response
 func (r *RenderResponse) Apply(c context.Context, w http.ResponseWriter) error {
-	var err error
-
 	if r.engine == nil {
 		return r.DataResponse.Apply(c, w)
 	}
-	if req := RequestFromContext(c); req != nil && r.engine != nil {
-		partialRenderer, ok := r.engine.(flamingo.PartialTemplateEngine)
-		if partials := req.Request().Header.Get("X-Partial"); partials != "" && ok {
-			content, err := partialRenderer.RenderPartials(c, r.Template, r.Data, strings.Split(partials, ","))
-			if err != nil {
-				w.WriteHeader(http.StatusInternalServerError)
 
-				return ErrPartialRenderingFailed
-			}
-
-			result := make(map[string]string, len(content))
-			for k, v := range content {
-				buf, err := io.ReadAll(v)
-				if err != nil {
-					w.WriteHeader(http.StatusInternalServerError)
-
-					return ErrPartialRenderingFailed
-				}
-				result[k] = string(buf)
-			}
-
-			body, err := json.Marshal(map[string]interface{}{"partials": result, "data": new(GetPartialDataFunc).Func(c).(func() map[string]interface{})()})
-			if err != nil {
-				w.WriteHeader(http.StatusInternalServerError)
-
-				return ErrPartialRenderingFailed
-			}
-
-			r.Body = bytes.NewBuffer(body)
-			r.Header.Set("Content-Type", "application/json; charset=utf-8")
-
-			return r.Response.Apply(c, w)
-		}
-	}
-
-	if r.Header == nil {
-		r.Header = make(http.Header)
-	}
-
-	r.Header.Set("Content-Type", "text/html; charset=utf-8")
-
-	r.Body, err = r.engine.Render(c, r.Template, r.Data)
-	if err != nil {
+	if err := r.render(c); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 
 		return err
 	}
 
 	return r.Response.Apply(c, w)
+}
+
+// render fills the body and its content type. It writes no response, so the caller picks the status of a failure.
+func (r *RenderResponse) render(ctx context.Context) error {
+	if r.Header == nil {
+		r.Header = make(http.Header)
+	}
+
+	if req := RequestFromContext(ctx); req != nil {
+		renderer, ok := r.engine.(flamingo.PartialTemplateEngine)
+		if partials := req.Request().Header.Get("X-Partial"); partials != "" && ok {
+			return r.renderPartials(ctx, renderer, strings.Split(partials, ","))
+		}
+	}
+
+	r.Header.Set("Content-Type", "text/html; charset=utf-8")
+
+	var err error
+
+	r.Body, err = r.engine.Render(ctx, r.Template, r.Data)
+
+	return err //nolint:wrapcheck // Apply returns the engine's error unchanged
+}
+
+func (r *RenderResponse) renderPartials(ctx context.Context, renderer flamingo.PartialTemplateEngine, partials []string) error {
+	content, err := renderer.RenderPartials(ctx, r.Template, r.Data, partials)
+	if err != nil {
+		return ErrPartialRenderingFailed
+	}
+
+	result := make(map[string]string, len(content))
+	for k, v := range content {
+		buf, err := io.ReadAll(v)
+		if err != nil {
+			return ErrPartialRenderingFailed
+		}
+
+		result[k] = string(buf)
+	}
+
+	body, err := json.Marshal(map[string]interface{}{"partials": result, "data": new(GetPartialDataFunc).Func(ctx).(func() map[string]interface{})()}) //nolint:forcetypeassert // Func always returns this type
+	if err != nil {
+		return ErrPartialRenderingFailed
+	}
+
+	r.Body = bytes.NewBuffer(body)
+	r.Header.Set("Content-Type", "application/json; charset=utf-8")
+
+	return nil
 }
 
 // SetNoCache helper
@@ -406,7 +412,15 @@ func (r *ServerErrorResponse) Apply(c context.Context, w http.ResponseWriter) er
 		r.RenderResponse.DataResponse.Response.Status = http.StatusInternalServerError
 	}
 
-	if err := r.RenderResponse.Apply(c, w); err != nil {
+	var err error
+
+	if r.engine == nil {
+		err = r.DataResponse.Apply(c, w)
+	} else if err = r.render(c); err == nil {
+		err = r.Response.Apply(c, w)
+	}
+
+	if err != nil {
 		http.Error(w, r.ErrString, int(r.RenderResponse.DataResponse.Response.Status))
 	}
 

@@ -68,6 +68,32 @@ If you want to supply a health check for your custom session backend, you can bi
     injector.BindMap(new(healthcheck.Status), "session").To(new(db.Health))
 ```
 
+#### Save mode
+
+`flamingo.session.saveMode` decides what is written to the session store after a request:
+
+| Mode               | Saved                                                               |
+|--------------------|---------------------------------------------------------------------|
+| `Always` (default) | the whole session, after every request                              |
+| `OnWrite`          | the keys the request changed with `Store`, `Delete` or flash messages |
+| `OnRead`           | the keys the request changed or read                                |
+
+A new session, and one cleared with `ClearAll`, is saved whole in every mode.
+
+With `Always`, requests that use one session at the same time can undo each other. Each saves the
+session as it loaded and changed it, so the one that finishes last wins, even if it only read.
+
+`OnWrite` and `OnRead` merge only the listed keys into the stored session, so changes to different
+keys are kept. This is not a lock: requests that change the same key, or save at the same moment,
+can still lose a change. `OnRead` also writes back keys that were only read, which can undo another
+request's change to them.
+
+With `OnWrite` and `OnRead`, a request that saves nothing does not extend the session's lifetime.
+With `OnWrite`, a value changed in place after `Load` is only saved if you `Store` it again.
+
+To merge, `OnWrite` and `OnRead` load the session again by its ID. With a custom backend this only
+works if the cookie value is the plain session ID.
+
 ### Authentication
 
 Flamingo's [`core/auth`](../3. Core Modules/OAuth.md) module provides basic OpenID connect authentication.

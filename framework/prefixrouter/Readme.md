@@ -26,6 +26,9 @@ The prefixrouter runs in the following steps:
 2. prefixRouting: Check if the current url prefix matches one of the configured baseurls - and start routing in the matching configuration area.
 3. secondaryHandlers: Check if (optional) available "secondaryHandlers" match
 
+A prefix matches whole path segments: `/en` serves `/en` and `/en/cart`, but not `/english`.
+Prefixes with a host are tried first. Among the matching prefixes, the longest one wins.
+
 ## Register handlers:
 
 If you like to add your own primary or secondary handlers you can use dingo to do so:

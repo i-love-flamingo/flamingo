@@ -72,6 +72,17 @@ func (*Module) FlamingoLegacyConfigAlias() map[string]string {
 	}
 }
 
+// serverErrorLogWriter passes the messages of the HTTP server on to the logger
+type serverErrorLogWriter struct {
+	logger flamingo.Logger
+}
+
+func (w serverErrorLogWriter) Write(message []byte) (int, error) {
+	w.logger.Error(strings.TrimSuffix(string(message), "\n"))
+
+	return len(message), nil
+}
+
 type serveCmdConfig struct {
 	PrimaryHandlers  []OptionalHandler `inject:"primaryHandlers,optional"` // Optional Register a PrimaryHandlersHandlers which is passed to the FrontendRouter
 	FallbackHandlers []OptionalHandler `inject:"fallback,optional"`        // Optional Register a FallbackHandlers which is passed to the FrontendRouter
@@ -142,7 +153,8 @@ func (m *Module) serve(
 		}
 
 		m.server = &http.Server{
-			Addr: *addr,
+			Addr:     *addr,
+			ErrorLog: log.New(serverErrorLogWriter{logger: m.logger.WithField("category", "prefixrouter")}, "", 0),
 		}
 
 		m.server.Handler = frontRouter

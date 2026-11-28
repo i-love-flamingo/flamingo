@@ -32,7 +32,33 @@ func (m *Module) Configure(injector *dingo.Injector) {
 			continue
 		}
 		injector.Bind(v).AnnotatedWith("config:" + k).ToInstance(v)
+		bindStringList(injector, k, v)
 	}
+}
+
+// bindStringList lets a []string field take a configured list. Dingo reads a slice field as a
+// multibinding, so without a binding the field stays empty. A list with other entries is bound
+// as an empty list, so that a child area does not take the list of its parent.
+func bindStringList(injector *dingo.Injector, key string, value interface{}) {
+	list, ok := value.(Slice)
+	if !ok {
+		return
+	}
+
+	entries := make([]string, 0, len(list))
+
+	for _, item := range list {
+		entry, ok := item.(string)
+		if !ok {
+			entries = []string{}
+
+			break
+		}
+
+		entries = append(entries, entry)
+	}
+
+	injector.Bind(new([]string)).AnnotatedWith("config:" + key).ToInstance(entries)
 }
 
 // wrap to prevent the duplicated configuration issue

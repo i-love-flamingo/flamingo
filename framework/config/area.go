@@ -333,6 +333,7 @@ func (area *Area) GetInitializedInjector() (*dingo.Injector, error) {
 			continue
 		}
 		area.Injector.Bind(v).AnnotatedWith("config:" + k).ToInstance(v)
+		bindStringList(area.Injector, k, v)
 		if vf, ok := v.(float64); ok && vf == float64(int64(vf)) {
 			area.Injector.Bind(new(int64)).AnnotatedWith("config:" + k).ToInstance(int64(vf))
 			area.Injector.Bind(new(int)).AnnotatedWith("config:" + k).ToInstance(int(int64(vf)))

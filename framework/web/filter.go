@@ -42,13 +42,18 @@ func (fnc lastFilter) Filter(ctx context.Context, req *Request, w http.ResponseW
 
 // NewFilterChain constructs and sets the final filter and optional filters
 func NewFilterChain(final lastFilter, filters ...Filter) *FilterChain {
+	return &FilterChain{
+		final:   final,
+		filters: sortByPriority(filters),
+	}
+}
+
+// sortByPriority returns the filters in the order they run: higher priority first, otherwise as given.
+func sortByPriority(filters []Filter) []Filter {
 	sortable := newSortableFilters(filters)
 	sort.Sort(sort.Reverse(sortable))
 
-	return &FilterChain{
-		final:   final,
-		filters: sortable.toFilters(),
-	}
+	return sortable.toFilters()
 }
 
 // Next calls the next filter and deletes it of the chain

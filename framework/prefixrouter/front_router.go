@@ -12,6 +12,7 @@ import (
 	"go.opencensus.io/tag"
 	"go.opencensus.io/trace"
 
+	"flamingo.me/flamingo/v3/framework/internal/basepath"
 	"flamingo.me/flamingo/v3/framework/opencensus"
 )
 
@@ -132,7 +133,7 @@ func (fr *FrontRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		prefix := longest(matchedPrefixes)
 		router := fr.router[prefix]
 
-		r, _ := tag.New(req.Context(), tag.Upsert(opencensus.KeyArea, router.area))
+		r, _ := tag.New(basepath.WithRemoved(req.Context(), prefix[len(host):]), tag.Upsert(opencensus.KeyArea, router.area))
 		req = req.WithContext(r)
 
 		var err error
@@ -159,7 +160,7 @@ func (fr *FrontRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if len(matchedPrefixes) > 0 {
 		prefix := longest(matchedPrefixes)
 		router := fr.router[prefix]
-		r, _ := tag.New(req.Context(), tag.Upsert(opencensus.KeyArea, router.area))
+		r, _ := tag.New(basepath.WithRemoved(req.Context(), prefix), tag.Upsert(opencensus.KeyArea, router.area))
 		req = req.WithContext(r)
 
 		var err error

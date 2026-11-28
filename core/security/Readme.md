@@ -118,6 +118,23 @@ type Provider interface {
 }
 ```
 
+## Login redirect
+
+`HandleIfLoggedIn` redirects visitors who are not logged in to the route named in
+`core.security.loginPath.handler`, with one parameter, `redirecturl`, which that route must
+accept. The default, `auth.login`,
+is registered by the deprecated `core/oauth` module. With `core/auth`, add a route for your
+broker to `routes.yaml`:
+
+```yaml
+- path: /login
+  name: auth.login
+  controller: core.auth.login(broker="your-broker")
+```
+
+The entry names the broker, and visitors are sent to `/core/auth/login/your-broker`. Do not list
+`redirecturl` in its `controller`, or the value is lost.
+
 ## Configuration example
 
 Permissions hierarchy provides automatic inclusion of child permissions into list of permissions if 
@@ -125,8 +142,8 @@ their parent is fetched via role providers.
 
 ```yaml
 security: 
-    login:
-        handler: "auth.log"
+    loginPath:
+        handler: "auth.login" # route to send visitors to who are not logged in
         redirectStrategy: "path" # possible referrer|path
         redirectPath: "/" #only if strategy is "path"
     authenticatedHomepage:

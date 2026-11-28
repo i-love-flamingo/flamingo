@@ -139,6 +139,9 @@ func (m *Module) Inject(
 }
 ```
 
+A list is available as `config.Slice`. A list of strings can also be injected as `[]string`;
+a `[]string` field for a list with other entries stays empty.
+
 Deeply nested config maps can be marshaled into structs for convenience.
 
 The result struct must match exactly the structure and types of the config map and all fields must be exported.

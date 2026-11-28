@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -223,6 +224,39 @@ func TestFrontRouter_PrefixWithTrailingSlash(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, target, nil)
 		request.RequestURI = request.URL.RequestURI()
+
+		router.ServeHTTP(recorder, request)
+
+		assert.Equal(t, want, recorder.Body.String(), target)
+	}
+}
+
+func TestFrontRouter_RestAfterPrefixIsAPath(t *testing.T) {
+	t.Parallel()
+
+	router := NewFrontRouter()
+
+	for _, prefix := range []string{"/", "/en", "example.com/de"} {
+		router.Add(prefix, routerHandler{handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(prefix + " " + r.URL.String())) //nolint:gosec // test handler
+		})})
+	}
+
+	for target, want := range map[string]string{
+		"/en//cart":                   "/en /cart",
+		"/en//en/cart":                "/en /en/cart",
+		"/en//x/cart?q=1":             "/en /x/cart?q=1",
+		"/http://other.org/cart":      "/ /http://other.org/cart",
+		"/mailto:someone/cart":        "/ /mailto:someone/cart",
+		"http://example.com/de//cart": "example.com/de /cart",
+	} {
+		recorder := httptest.NewRecorder()
+		request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/", nil)
+		request.RequestURI = target
+
+		if absolute, found := strings.CutPrefix(target, "http://example.com"); found {
+			request.Host, request.RequestURI = "example.com", absolute
+		}
 
 		router.ServeHTTP(recorder, request)
 

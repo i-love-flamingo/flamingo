@@ -136,7 +136,8 @@ func (fr *FrontRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		req = req.WithContext(r)
 
 		var err error
-		req.URL, err = url.Parse(path[len(prefix)-len(host):])
+
+		req.URL, err = parseRest(path[len(prefix)-len(host):])
 		if err != nil {
 			w.WriteHeader(404)
 			return
@@ -163,7 +164,8 @@ func (fr *FrontRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		req = req.WithContext(r)
 
 		var err error
-		req.URL, err = url.Parse(path[len(prefix):])
+
+		req.URL, err = parseRest(path[len(prefix):])
 		if err != nil {
 			w.WriteHeader(404)
 			return
@@ -199,6 +201,12 @@ func matchesPrefix(target, prefix string) bool {
 	rest, found := strings.CutPrefix(target, prefix)
 
 	return found && (rest == "" || strings.HasSuffix(prefix, "/") || rest[0] == '/' || rest[0] == '?')
+}
+
+// parseRest reads what follows the prefix as a path. Parsed on its own, "//x/cart" would name the
+// host x and "http://x/cart" a full URL, and both would lose their first segment.
+func parseRest(rest string) (*url.URL, error) {
+	return url.Parse("/" + strings.TrimLeft(rest, "/")) //nolint:wrapcheck // the caller only answers 404
 }
 
 func longest(strings []string) string {

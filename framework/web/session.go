@@ -16,6 +16,7 @@ type Session struct {
 	hashedid        string
 	dirty           map[interface{}]struct{}
 	dirtyAll        bool
+	loadFailed      bool
 	sessionSaveMode sessionPersistLevel
 }
 
@@ -149,8 +150,11 @@ func (s *Session) Flashes(vars ...string) []interface{} {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// the call to Flashes actually writes to the session
-	if s.sessionSaveMode <= sessionSaveOnWrite {
+	flashes := s.s.Flashes(vars...)
+
+	// the call to Flashes actually writes to the session. If the stored session failed to load and there
+	// is nothing to remove, the stored flashes must stay.
+	if s.sessionSaveMode <= sessionSaveOnWrite && (len(flashes) > 0 || !s.loadFailed) {
 		key := flashesKey
 		if len(vars) > 0 {
 			key = vars[0]
@@ -158,7 +162,7 @@ func (s *Session) Flashes(vars ...string) []interface{} {
 		s.markDirty(key)
 	}
 
-	return s.s.Flashes(vars...)
+	return flashes
 }
 
 // AddFlash adds a flash message to the session.

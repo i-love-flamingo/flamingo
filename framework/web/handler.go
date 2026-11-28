@@ -132,7 +132,7 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, httpRequest *http.Request) {
 
 	req := &Request{
 		request: *httpRequest,
-		session: Session{s: session.s, sessionSaveMode: session.sessionSaveMode},
+		session: Session{s: session.s, sessionSaveMode: session.sessionSaveMode, loadFailed: session.loadFailed},
 		Handler: handler,
 		Params:  params,
 	}

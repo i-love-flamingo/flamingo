@@ -52,7 +52,7 @@ jobs:
           output: both
           thresholds: '50 75'
       - name: Add Coverage PR Comment
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4.0.0
         if: github.event_name == 'pull_request'
         continue-on-error: true
         with:
